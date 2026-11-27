@@ -3,12 +3,22 @@ import redis
 
 r = redis.Redis(host="broker", decode_responses=True)
 me = socket.gethostname()
+mine = f"processing:{me}"          
 
 def is_prime(n):
     return n > 1 and all(n % i for i in range(2, int(n ** 0.5) + 1))
 
 while True:
-    _, n = r.brpop("tasks")
-    n = int(n)
+    task = r.lmove(mine, "tasks", "LEFT", "RIGHT")
+    if task is None:
+        break
+
+while True:
+    task = r.blmove("tasks", mine, 0, "RIGHT", "LEFT")
+    n = int(task)
     count = sum(is_prime(i) for i in range(n * 100000, (n + 1) * 100000))
-    r.lpush("results", f"[{n}] простых: {count} (выполнил {me})")
+    
+    with r.pipeline() as p:
+        p.lpush("results", f"[{n}] простых: {count} (выполнил {me})")
+        p.lrem(mine, 1, task)
+        p.execute()
