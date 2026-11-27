@@ -14,3 +14,9 @@ services:
     restart: unless-stopped
     depends_on: {broker: {condition: service_healthy}}
     deploy: {replicas: 3}
+
+  controller:
+    build: .
+    command: python -u /controller.py
+    restart: "no"
+    depends_on: {broker: {condition: service_healthy}, worker: {condition: service_started}}
