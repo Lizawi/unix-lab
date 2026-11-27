@@ -1,11 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0
-/*
- * Лабораторная работа: модуль ядра Linux и работа с /proc.
- *
- * При загрузке пишет в dmesg приветствие и создаёт /proc/tsulab,
- * при выгрузке удаляет файл и пишет прощание.
- * Чтение /proc/tsulab показывает, сколько секунд осталось до начала сессии.
- */
 #include <linux/module.h>
 #include <linux/kernel.h>
 #include <linux/proc_fs.h>
@@ -17,14 +9,10 @@ MODULE_AUTHOR("TSU student");
 MODULE_DESCRIPTION("TSU lab: /proc/tsulab with seconds until the exam session");
 
 #define PROC_NAME "tsulab"
-
-/* Начало сессии: 2026-12-21 00:00:00 по Томску (UTC+7).
- * Посчитано командой: date -d '2026-12-21 00:00 +07' +%s */
 #define SESSION_START 1797786000LL
 
 static struct proc_dir_entry *tsulab_entry;
 
-/* Вызывается при каждом чтении /proc/tsulab */
 static int tsulab_show(struct seq_file *m, void *v)
 {
 	time64_t now = ktime_get_real_seconds();
