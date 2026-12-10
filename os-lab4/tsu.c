@@ -1,10 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0
-/*
- * TSU lab 4: long-running jobs on a private workqueue.
- * Berserk mode: job status is available in /proc/tsulab.
- * Mad berserk mode: new jobs can be started by writing a command to it:
- *     echo "start <stages> <stage_ms>" > /proc/tsulab
- */
 #include <linux/module.h>
 #include <linux/kernel.h>
 #include <linux/workqueue.h>
@@ -25,16 +18,14 @@ MODULE_DESCRIPTION("TSU lab: long jobs on a private workqueue, status in /proc/t
 #define PROC_NAME	"tsulab"
 #define WQ_NAME		"tsulab_wq"
 
-/* Parameters of the queue are chosen by the program, not by the user. */
-#define WQ_MAX_ACTIVE	2	/* at most 2 jobs run at the same time */
+#define WQ_MAX_ACTIVE	2
 #define JOBS_MIN	4
 #define JOBS_MAX	6
 #define STAGES_MIN	3
 #define STAGES_MAX	6
-#define STAGE_MS_MIN	1000	/* every stage lasts at least one second */
+#define STAGE_MS_MIN	1000
 #define STAGE_MS_MAX	2000
 
-/* limits for jobs started from /proc */
 #define CMD_MAX_JOBS	64
 #define CMD_MAX_STAGES	20
 #define CMD_MAX_MS	10000
@@ -54,8 +45,8 @@ struct job {
 	int id;
 	int stages;
 	int stage_ms;
-	int cur_stage;		/* protected by jobs_lock */
-	enum job_state state;	/* protected by jobs_lock */
+	int cur_stage;
+	enum job_state state;
 };
 
 static struct workqueue_struct *tsulab_wq;
@@ -63,8 +54,8 @@ static struct proc_dir_entry *tsulab_entry;
 static LIST_HEAD(jobs);
 static DEFINE_MUTEX(jobs_lock);
 static atomic_t stopping = ATOMIC_INIT(0);
-static int next_id = 1;		/* protected by jobs_lock */
-static int njobs;		/* protected by jobs_lock */
+static int next_id = 1;
+static int njobs;
 
 static int rand_range(int min, int max)
 {
@@ -81,7 +72,7 @@ static void job_fn(struct work_struct *w)
 	mutex_unlock(&jobs_lock);
 
 	for (s = 1; s <= j->stages; s++) {
-		/* module is being unloaded: stop between stages */
+
 		if (atomic_read(&stopping)) {
 			mutex_lock(&jobs_lock);
 			j->state = JOB_CANCELLED;
@@ -97,7 +88,7 @@ static void job_fn(struct work_struct *w)
 
 		pr_info("tsulab: job %d: stage %d of %d (%d ms)\n",
 			j->id, s, j->stages, j->stage_ms);
-		msleep(j->stage_ms);	/* sleeping wait, CPU is not busy */
+		msleep(j->stage_ms);
 	}
 
 	mutex_lock(&jobs_lock);
@@ -122,7 +113,6 @@ static int tsulab_show(struct seq_file *m, void *v)
 	return 0;
 }
 
-/* Create a job and put it on the queue. Returns 0 or -errno. */
 static int add_job(int stages, int stage_ms)
 {
 	struct job *j;
@@ -156,7 +146,6 @@ static int add_job(int stages, int stage_ms)
 	return ret;
 }
 
-/* "start <stages> <stage_ms>" */
 static ssize_t tsulab_write(struct file *file, const char __user *ubuf,
 			    size_t len, loff_t *ppos)
 {
@@ -230,7 +219,7 @@ static int __init tsu_init(void)
 
 err:
 	atomic_set(&stopping, 1);
-	destroy_workqueue(tsulab_wq);	/* drains pending work (they see stopping) */
+	destroy_workqueue(tsulab_wq);
 	free_jobs();
 	return -ENOMEM;
 }
@@ -241,13 +230,9 @@ static void __exit tsu_exit(void)
 	int done = 0, cancelled = 0;
 
 	atomic_set(&stopping, 1);
-	/* waits for running read/write handlers; no new commands after this */
+
 	proc_remove(tsulab_entry);
 
-	/*
-	 * Jobs that have not started yet are removed from the queue here;
-	 * running jobs are waited for (they stop at the next stage boundary).
-	 */
 	list_for_each_entry(j, &jobs, node) {
 		if (cancel_work_sync(&j->work)) {
 			mutex_lock(&jobs_lock);
@@ -258,7 +243,7 @@ static void __exit tsu_exit(void)
 		}
 	}
 
-	destroy_workqueue(tsulab_wq);	/* nothing is left to run now */
+	destroy_workqueue(tsulab_wq);
 
 	list_for_each_entry(j, &jobs, node) {
 		if (j->state == JOB_DONE)
